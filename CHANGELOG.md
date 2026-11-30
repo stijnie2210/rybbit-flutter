@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.1] - 2026-11-30
+
+### Fixed
+- **Web builds did not compile.** The web stand-in for `device_info_plus` declared its fields as methods, while the SDK reads them as getters, so any Flutter web app that depended on the package failed to build. They are now getters (thanks @Sudeep10, #8)
+
 ## [0.9.0] - 2026-10-15
 
 ### Added
