@@ -57,3 +57,25 @@ jobs:
     
     - name: Verify pub score
       run: pana . --no-warning
+
+  web-build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        flutter-version: '3.47.3'
+        channel: 'stable'
+        cache: true
+
+    # The web build swaps in lib/src/device_info_web.dart through a conditional
+    # import, so the native analyze and test steps never compile it.
+    # The example app has no web folder, so add one just for this build.
+    - name: Build example app for web
+      working-directory: example
+      run: |
+        flutter create --platforms web .
+        flutter build web
