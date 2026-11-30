@@ -2,23 +2,23 @@
 library;
 
 class DeviceInfoPlugin {
-  Future<WebBrowserInfo> webBrowserInfo() async {
+  Future<WebBrowserInfo> get webBrowserInfo async {
     return WebBrowserInfo();
   }
 
-  Future<AndroidDeviceInfo> androidInfo() async {
+  Future<AndroidDeviceInfo> get androidInfo async {
     throw UnsupportedError('Android info not available on web');
   }
 
-  Future<IosDeviceInfo> iosInfo() async {
+  Future<IosDeviceInfo> get iosInfo async {
     throw UnsupportedError('iOS info not available on web');
   }
 }
 
 class WebBrowserInfo {
-  String browserName() => 'Unknown';
-  String appVersion() => '0.3.2';
-  String platform() => 'Web';
+  String get browserName => 'Unknown';
+  String get appVersion => '0.3.2';
+  String get platform => 'Web';
 
   @override
   String toString() => 'Web Browser';
