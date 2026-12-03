@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.2] - 2026-12-03
+
+### Fixed
+- **Web events were blocked in Firefox.** The SDK set its own `User-Agent` header, which the Rybbit server does not allow in cross-origin requests, so Firefox refused to send the event. On web the header is no longer set and the browser sends its own user agent (thanks @Sudeep10, #10)
+- **The web user agent was fake.** On web the SDK reported a hard-coded `Unknown/0.3.2` browser. It now uses the browser's real user agent
+- **The web locale was always `en`.** It now comes from the browser, for both the `language` field and the `Accept-Language` header
+
+### Changed
+- **The web stubs for `device_info_plus` and `package_info_plus` are gone.** Both plugins support web and WASM themselves. As a result, `hostname` on web is now the app's Dart package name, read from `version.json`, instead of the placeholder `com.example.app`
+
 ## [0.9.1] - 2026-11-30
 
 ### Fixed
