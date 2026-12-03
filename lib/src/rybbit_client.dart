@@ -3,13 +3,11 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:device_info_plus/device_info_plus.dart'
-    if (dart.library.js_interop) 'device_info_web.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
-import 'package:package_info_plus/package_info_plus.dart'
-    if (dart.library.js_interop) 'package_info_web.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 // Conditional imports for WASM compatibility
 import 'platform_stub.dart'
@@ -155,13 +153,9 @@ class RybbitFlutter with WidgetsBindingObserver {
 
       if (kIsWeb) {
         final webBrowserInfo = await deviceInfo.webBrowserInfo;
-        // For web apps, use actual browser info
-        final browserName = webBrowserInfo.browserName.toString();
-        final browserVersion = webBrowserInfo.appVersion.toString();
-        final platform = webBrowserInfo.platform.toString();
 
         _userAgent =
-            'Mozilla/5.0 ($platform) $browserName/$browserVersion ${packageInfo.appName}/${packageInfo.version}';
+            '${webBrowserInfo.userAgent} ${packageInfo.appName}/${packageInfo.version}';
       } else if (PlatformInfo.isAndroid) {
         final androidInfo = await deviceInfo.androidInfo;
         final androidVersion = androidInfo.version.release;

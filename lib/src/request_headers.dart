@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'version.dart';
 
 /// Builds the HTTP headers used for requests to the Rybbit server.
@@ -21,7 +23,7 @@ Map<String, String> buildRequestHeaders({
     'Content-Type': 'application/json',
     'Accept': 'application/json',
     'Accept-Language': normalizeAcceptLanguage(language),
-    'User-Agent': userAgent ?? defaultUserAgent,
+    if (!kIsWeb) 'User-Agent': userAgent ?? defaultUserAgent,
     if (apiKey != null && apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
   };
 }
