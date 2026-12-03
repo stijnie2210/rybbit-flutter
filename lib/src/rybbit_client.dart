@@ -3,17 +3,19 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:device_info_plus/device_info_plus.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
-import 'package:package_info_plus/package_info_plus.dart';
 
 // Conditional imports for WASM compatibility
 import 'platform_stub.dart'
     if (dart.library.io) 'platform_io.dart'
     if (dart.library.js_interop) 'platform_web.dart';
 
+// device_info_plus and package_info_plus import dart:io, so they stay out of
+// web and WASM builds; see device_context_io.dart.
+import 'device_context_stub.dart'
+    if (dart.library.io) 'device_context_io.dart'
+    if (dart.library.js_interop) 'device_context_web.dart';
 import 'event_queue.dart';
 import 'identity_store.dart';
 import 'models/screen_info.dart';
@@ -148,46 +150,7 @@ class RybbitFlutter with WidgetsBindingObserver {
 
   Future<void> _setupUserAgent() async {
     try {
-      final deviceInfo = DeviceInfoPlugin();
-      final packageInfo = await PackageInfo.fromPlatform();
-
-      if (kIsWeb) {
-        final webBrowserInfo = await deviceInfo.webBrowserInfo;
-
-        _userAgent =
-            '${webBrowserInfo.userAgent} ${packageInfo.appName}/${packageInfo.version}';
-      } else if (PlatformInfo.isAndroid) {
-        final androidInfo = await deviceInfo.androidInfo;
-        final androidVersion = androidInfo.version.release;
-        final deviceModel = androidInfo.model;
-        final manufacturer = androidInfo.manufacturer;
-
-        // For native Android apps, create user agent that identifies as app, not browser
-        _userAgent =
-            '${packageInfo.appName}/${packageInfo.version} (Linux; Android $androidVersion; $manufacturer $deviceModel) Flutter';
-      } else if (PlatformInfo.isIOS) {
-        final iosInfo = await deviceInfo.iosInfo;
-        final iosVersion = iosInfo.systemVersion;
-        final deviceModel = iosInfo.model;
-
-        // For native iOS apps, create user agent that identifies as app, not browser
-        _userAgent =
-            '${packageInfo.appName}/${packageInfo.version} ($deviceModel; iOS $iosVersion) Flutter';
-      } else if (PlatformInfo.isMacOS) {
-        _userAgent =
-            '${packageInfo.appName}/${packageInfo.version} (Macintosh; macOS) Flutter';
-      } else if (PlatformInfo.isWindows) {
-        _userAgent =
-            '${packageInfo.appName}/${packageInfo.version} (Windows NT 10.0; Win64; x64) Flutter';
-      } else if (PlatformInfo.isLinux) {
-        _userAgent =
-            '${packageInfo.appName}/${packageInfo.version} (Linux x86_64) Flutter';
-      } else {
-        // A bare `name/version` matches a generic bot pattern on the server,
-        // so always include a platform comment.
-        _userAgent =
-            '${packageInfo.appName}/${packageInfo.version} (${defaultTargetPlatform.name}) Flutter';
-      }
+      _userAgent = await deviceUserAgent();
     } catch (e) {
       _log('Failed to setup user agent: $e');
       _userAgent = defaultUserAgent;
@@ -196,8 +159,8 @@ class RybbitFlutter with WidgetsBindingObserver {
 
   Future<void> _setupHostname() async {
     try {
-      final packageInfo = await PackageInfo.fromPlatform();
-      _hostname = packageInfo.packageName;
+      final hostname = await deviceHostname();
+      _hostname = hostname.isEmpty ? 'flutter-app' : hostname;
     } catch (e) {
       _log('Failed to setup hostname: $e');
       _hostname = 'flutter-app';
