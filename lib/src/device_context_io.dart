@@ -13,28 +13,45 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:package_info_plus/package_info_plus.dart';
 
-/// The User-Agent this app reports.
+import 'user_agent.dart';
+
+/// The User-Agent this app reports. See `user_agent.dart` for the format.
 Future<String> deviceUserAgent() async {
   final deviceInfo = DeviceInfoPlugin();
-  final packageInfo = await PackageInfo.fromPlatform();
-  final app = '${packageInfo.appName}/${packageInfo.version}';
+  final appVersion = (await PackageInfo.fromPlatform()).version;
 
   if (Platform.isAndroid) {
     final androidInfo = await deviceInfo.androidInfo;
-    return '$app (Linux; Android ${androidInfo.version.release}; '
-        '${androidInfo.manufacturer} ${androidInfo.model}) Flutter';
+    return androidUserAgent(
+      osVersion: androidInfo.version.release,
+      model: androidInfo.model,
+      appVersion: appVersion,
+    );
   }
   if (Platform.isIOS) {
     final iosInfo = await deviceInfo.iosInfo;
-    return '$app (${iosInfo.model}; iOS ${iosInfo.systemVersion}) Flutter';
+    return iosUserAgent(
+      systemVersion: iosInfo.systemVersion,
+      model: iosInfo.model,
+      appVersion: appVersion,
+    );
   }
-  if (Platform.isMacOS) return '$app (Macintosh; macOS) Flutter';
-  if (Platform.isWindows) return '$app (Windows NT 10.0; Win64; x64) Flutter';
-  if (Platform.isLinux) return '$app (Linux x86_64) Flutter';
+  if (Platform.isMacOS) {
+    final macInfo = await deviceInfo.macOsInfo;
+    return macOsUserAgent(
+      majorVersion: macInfo.majorVersion,
+      minorVersion: macInfo.minorVersion,
+      patchVersion: macInfo.patchVersion,
+      appVersion: appVersion,
+    );
+  }
+  if (Platform.isWindows) return windowsUserAgent(appVersion: appVersion);
+  if (Platform.isLinux) return linuxUserAgent(appVersion: appVersion);
 
-  // A bare `name/version` matches a generic bot pattern on the server, so
-  // always include a platform comment.
-  return '$app (${defaultTargetPlatform.name}) Flutter';
+  return fallbackUserAgent(
+    platform: defaultTargetPlatform.name,
+    appVersion: appVersion,
+  );
 }
 
 /// The hostname sent with events: the app's package name or bundle id, which

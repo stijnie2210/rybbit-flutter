@@ -189,10 +189,15 @@ const config = RybbitConfig(
 
 ### Create the site as an app site
 
-Rybbit's bot detection has two browser-shaped layers: it reads a native HTTP
-client's user agent as a scripting framework, and treats missing browser-only
-headers as suspicious. Both are skipped for sites whose type is **app/mobile**,
-so create your site that way in Rybbit rather than as a website.
+Rybbit's bot detection has two browser-shaped layers: it matches the user agent
+against bot patterns, and treats missing browser-only headers as suspicious.
+Both are skipped for sites whose type is **app/mobile**, so create your site
+that way in Rybbit rather than as a website.
+
+The SDK sends a browser-shaped user agent without your app's name, such as
+`Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15
+(KHTML, like Gecko) RybbitFlutter/<sdk> <appVersion>`, so the bot patterns
+don't match ordinary words in an app name either.
 
 The SDK also sends `Accept` and `Accept-Language` on every request, which keeps
 it under the header heuristic threshold on sites that are typed as websites.
