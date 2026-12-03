@@ -1,26 +1,25 @@
-# Rybbit Flutter SDK 
+# Rybbit Flutter SDK
 <a href="https://rybbit.io"><img src="https://rybbit.com/rybbit/horizontal_white.svg" width="100" height="40"/></a>
 
 <a href="https://pub.dev/packages/rybbit_flutter"><img src="https://img.shields.io/pub/v/rybbit_flutter.svg" alt="Pub"></a>
 
-⚠️ **Note**: This is an **unofficial, community-maintained** Flutter SDK for [Rybbit Analytics](https://rybbit.io). While functional, this package may have incomplete features or limitations compared to the official web SDK. Use at your own discretion.
+**Note:** this is an **unofficial, community-maintained** Flutter SDK for [Rybbit Analytics](https://rybbit.io). It may lack features or have limitations compared to the official web SDK.
 
-A Flutter client SDK for [Rybbit Analytics](https://rybbit.io) - a modern, open-source web & product analytics platform. Track events, pageviews, and user interactions in your Flutter applications across mobile, web, and desktop.
+A Flutter client SDK for [Rybbit Analytics](https://rybbit.io), an open-source web and product analytics platform. Track events, pageviews and user interactions in Flutter apps on mobile, web and desktop.
 
 <!-- [![pub package](https://img.shields.io/pub/v/rybbit_flutter.svg)](https://pub.dev/packages/rybbit_flutter)
 [![Dart](https://github.com/rybbit-io/rybbit-flutter/actions/workflows/dart.yml/badge.svg)](https://github.com/rybbit-io/rybbit-flutter/actions/workflows/dart.yml) -->
 
 ## Features
 
-✨ **Comprehensive Analytics Tracking**
-- 📊 Pageview tracking with automatic screen navigation detection
-- 🎯 Custom event tracking with arbitrary properties
-- 🔗 Outbound link tracking (external URLs, deep links, app store links)
-- ❌ Error tracking with stack traces and context
-- 👤 User identification with traits (custom user properties)
-- 📱 App lifecycle tracking (foreground/background)
-- 📦 Offline event queueing — events are persisted locally and sent automatically when connectivity is restored
-- 🧪 Feature flags and A/B experiments, evaluated by your Rybbit server
+- Pageviews, tracked automatically from screen navigation or by hand
+- Custom events with properties, and button clicks
+- Outbound links (external URLs, deep links, app store links)
+- Errors with stack traces and context
+- User identification with traits
+- App lifecycle events (foreground/background)
+- An offline queue: events are stored locally and sent when the device is back online
+- Feature flags and A/B experiments, evaluated by your Rybbit server
 
 ## Installation
 
@@ -414,7 +413,7 @@ visitors by a hash of IP address and user agent, like it did before 0.8.0.
 ### Error Tracking
 
 ```dart
-// Track errors with full context
+// Track errors with context
 try {
   await authenticateUser(credentials);
 } catch (e, stackTrace) {
@@ -460,7 +459,7 @@ await RybbitFlutter.instance.trackError(
 
 ### Offline Queueing
 
-Events are persisted to local storage (Hive) when the device is offline and flushed automatically when connectivity is restored or the app resumes from the background. This happens transparently — no changes to your tracking calls are required.
+When the device is offline, events are stored locally (in Hive) and sent once connectivity is restored or the app returns from the background. Your tracking calls stay the same.
 
 ```dart
 // This event will be queued if the device is offline and sent later
@@ -587,7 +586,7 @@ await RybbitFlutter.instance.trackEvent(
 
 #### Query Parameters
 
-The `queryParams` parameter accepts a `Map<String, String>` and automatically converts it to a proper query string format:
+The `queryParams` parameter takes a `Map<String, String>` and turns it into a query string:
 
 ```dart
 await RybbitFlutter.instance.trackPageView(
@@ -599,7 +598,7 @@ await RybbitFlutter.instance.trackPageView(
     'category': 'electronics',
   },
 );
-// Automatically becomes: ?utm_source=google&utm_medium=cpc&utm_campaign=spring_sale&category=electronics
+// Becomes: ?utm_source=google&utm_medium=cpc&utm_campaign=spring_sale&category=electronics
 ```
 
 #### Properties
@@ -615,35 +614,26 @@ await RybbitFlutter.instance.trackPageView(
 
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
-| `siteId` | String | ✅ | - | Your Rybbit site ID |
-| `apiKey` | String? | ❌ | `null` | Not required for tracking. Sent as a Bearer token when set; no `Authorization` header is sent when null |
-| `analyticsHost` | String | ❌ | `https://app.rybbit.io` | Analytics server URL |
-| `enableLogging` | bool | ❌ | `false` | Enable debug logging |
-| `requestTimeout` | Duration | ❌ | `10s` | Network request timeout |
-| `maxRetries` | int | ❌ | `3` | Max retry attempts |
-| `trackScreenViews` | bool | ❌ | `true` | Auto-track route changes |
-| `trackAppLifecycle` | bool | ❌ | `true` | Track app state changes |
-| `trackQuerystring` | bool | ❌ | `true` | Include query params in pageviews |
-| `autoTrackPageview` | bool | ❌ | `true` | Track initial pageview on init |
-| `skipPatterns` | List<String> | ❌ | `[]` | URL patterns to skip (supports `*` wildcards) |
-| `enableOfflineQueue` | bool | ❌ | `true` | Persist events locally when offline and retry on reconnect |
-| `maxQueueSize` | int | ❌ | `1000` | Maximum events to hold in the offline queue |
-| `persistAnonymousId` | bool | ❌ | `true` | Store a random install id and send it as `anonymous_id` |
-| `enableFeatureFlags` | bool | ❌ | `false` | Fetch this visitor's feature flags, attach them to events and record exposures |
+| `siteId` | String | Yes | - | Your Rybbit site ID |
+| `apiKey` | String? | No | `null` | Not required for tracking. Sent as a Bearer token when set; no `Authorization` header is sent when null |
+| `analyticsHost` | String | No | `https://app.rybbit.io` | Analytics server URL |
+| `enableLogging` | bool | No | `false` | Enable debug logging |
+| `requestTimeout` | Duration | No | `10s` | Network request timeout |
+| `maxRetries` | int | No | `3` | Max retry attempts |
+| `trackScreenViews` | bool | No | `true` | Auto-track route changes |
+| `trackAppLifecycle` | bool | No | `true` | Track app state changes |
+| `trackQuerystring` | bool | No | `true` | Include query params in pageviews |
+| `autoTrackPageview` | bool | No | `true` | Track initial pageview on init |
+| `skipPatterns` | List<String> | No | `[]` | URL patterns to skip (supports `*` wildcards) |
+| `enableOfflineQueue` | bool | No | `true` | Persist events locally when offline and retry on reconnect |
+| `maxQueueSize` | int | No | `1000` | Maximum events to hold in the offline queue |
+| `persistAnonymousId` | bool | No | `true` | Store a random install id and send it as `anonymous_id` |
+| `enableFeatureFlags` | bool | No | `false` | Fetch this visitor's feature flags, attach them to events and record exposures |
 
 ## Platform Support
 
-| Platform | Support | Notes |
-|----------|---------|-------|
-| ✅ Android | Full | Device info, screen metrics, deep links |
-| ✅ iOS | Full | Device info, screen metrics, deep links |
-| ✅ Web | Full | WASM support, full outbound link tracking |
-| ✅ macOS | Full | Desktop support |
-| ✅ Windows | Full | Desktop support |
-| ✅ Linux | Full | Desktop support |
-
-**Requirements:**
-- Flutter 3.41.0 or higher
+Android, iOS, web (including WASM), macOS, Windows and Linux. Requires
+Flutter 3.41.0 or higher.
 
 ## Troubleshooting
 
@@ -667,8 +657,8 @@ await RybbitFlutter.instance.trackPageView(
 
 **Build errors:**
 1. Run `flutter pub get` after adding the dependency
-2. Check that your Flutter SDK version meets requirements (≥3.32.0)
-3. For web builds, ensure CORS is properly configured on your analytics server
+2. Check that your Flutter version is 3.41.0 or higher
+3. For web builds, check that your analytics server allows requests from your app's origin (CORS)
 
 ### Debug Mode
 
@@ -681,7 +671,7 @@ const config = RybbitConfig(
 );
 ```
 
-This will print detailed information about:
+This logs:
 - Initialization status
 - Event tracking attempts
 - Network requests and responses
@@ -710,9 +700,9 @@ flutter analyze
 
 ## Support
 
-- 📖 **Documentation**: [rybbit.io/docs](https://rybbit.io/docs)
-- 🐛 **Issues**: [GitHub Issues](https://github.com/stijnie2210/rybbit-flutter/issues)
-- 💬 **Discussions**: [GitHub Discussions](https://github.com/stijnie2210/rybbit-flutter/discussions)
+- Rybbit documentation: [rybbit.io/docs](https://rybbit.io/docs)
+- Issues: [GitHub Issues](https://github.com/stijnie2210/rybbit-flutter/issues)
+- Questions: [GitHub Discussions](https://github.com/stijnie2210/rybbit-flutter/discussions)
 
 ## License
 
