@@ -27,7 +27,7 @@ Add `rybbit_flutter` to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  rybbit_flutter: ^0.9.2
+  rybbit_flutter: ^0.10.0
 ```
 
 Run:
