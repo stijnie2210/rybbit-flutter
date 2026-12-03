@@ -61,6 +61,17 @@ class RybbitConfig {
   /// [RybbitFlutter.resetAnonymousId].
   final bool persistAnonymousId;
 
+  /// Whether to fetch Rybbit feature flags for this visitor. Defaults to
+  /// false, so apps that don't use flags make no extra request.
+  ///
+  /// When on, the SDK evaluates the site's client-side flags at startup and
+  /// after [RybbitFlutter.identify], keeps the result between launches,
+  /// attaches the assigned flags to every event, and records an exposure when
+  /// [RybbitFlutter.flag] is read. That is what Rybbit's A/B experiments are
+  /// built on. Needs [persistAnonymousId], since flags are bucketed on the
+  /// anonymous id.
+  final bool enableFeatureFlags;
+
   /// Maximum number of events to hold in the offline queue.
   /// Oldest events are dropped when the limit is reached. Defaults to 1000.
   final int maxQueueSize;
@@ -83,6 +94,7 @@ class RybbitConfig {
     this.enableOfflineQueue = true,
     this.maxQueueSize = 1000,
     this.persistAnonymousId = true,
+    this.enableFeatureFlags = false,
   });
 
   /// Creates a copy of this config with the specified parameters overridden.
@@ -101,6 +113,7 @@ class RybbitConfig {
     bool? enableOfflineQueue,
     int? maxQueueSize,
     bool? persistAnonymousId,
+    bool? enableFeatureFlags,
   }) {
     return RybbitConfig(
       apiKey: apiKey ?? this.apiKey,
@@ -117,6 +130,7 @@ class RybbitConfig {
       enableOfflineQueue: enableOfflineQueue ?? this.enableOfflineQueue,
       maxQueueSize: maxQueueSize ?? this.maxQueueSize,
       persistAnonymousId: persistAnonymousId ?? this.persistAnonymousId,
+      enableFeatureFlags: enableFeatureFlags ?? this.enableFeatureFlags,
     );
   }
 

@@ -20,6 +20,7 @@ A Flutter client SDK for [Rybbit Analytics](https://rybbit.io) - a modern, open-
 - 👤 User identification with traits (custom user properties)
 - 📱 App lifecycle tracking (foreground/background)
 - 📦 Offline event queueing — events are persisted locally and sent automatically when connectivity is restored
+- 🧪 Feature flags and A/B experiments, evaluated by your Rybbit server
 
 ## Installation
 
@@ -241,6 +242,9 @@ const config = RybbitConfig(
 
   // Optional: Visitor identity
   persistAnonymousId: true,    // Store a random install id (default: true)
+
+  // Optional: Feature flags and experiments
+  enableFeatureFlags: false,   // Fetch this visitor's flags (default: false)
   
   // Optional: Debug settings
   enableLogging: false,        // Debug logging
@@ -486,6 +490,63 @@ const config = RybbitConfig(
 
 > **Note**: The offline queue requires the `connectivity_plus` platform plugin. On Android this needs the `ACCESS_NETWORK_STATE` permission, which is automatically declared by the plugin.
 
+### Feature Flags and Experiments
+
+Rybbit evaluates [feature flags](https://rybbit.com/docs/feature-flags) on the
+server and builds [A/B experiments](https://rybbit.com/docs/experiments) on
+top of them. Turn them on with `enableFeatureFlags`:
+
+```dart
+await RybbitFlutter.instance.initialize(const RybbitConfig(
+  siteId: 'your_site_id',
+  enableFeatureFlags: true,
+));
+
+final variant = RybbitFlutter.instance.flag<String>(
+  'checkout_cta',
+  fallback: 'control',
+);
+
+final cta = switch (variant) {
+  'variant_a' => const BuyNowButton(),
+  _ => const AddToCartButton(), // control, and anything unexpected
+};
+```
+
+How it works:
+
+- At startup, after `identify()` and `clearUserId()`, and after
+  `resetAnonymousId()`, the SDK asks the server for this visitor's flags.
+  Variants are bucketed on the anonymous id, so a visitor keeps theirs across
+  launches. Startup isn't held up by this: until the server answers, `flag()`
+  returns what the previous launch received, or the fallback on the very first
+  launch. To avoid that, wait for the answer first:
+  `await RybbitFlutter.instance.featureFlagsReady;`
+- `flag<T>()` returns the value when it is a `T`: a `bool` for a boolean flag,
+  the variant key as a `String` for a multivariate flag. A disabled flag, a
+  visitor outside the rollout, or a value of another type gives the fallback,
+  so make the fallback your control experience.
+- The first read of each flag value sends a `feature_flag_exposure` event.
+  That is what counts a visitor into an experiment, so read the flag where the
+  tested experience is shown rather than once at startup. When the app comes
+  back after 30 minutes or more, Rybbit starts a new session, and the next
+  read records an exposure again.
+- Every event carries the assigned flags as `feature_flags` and the anonymous
+  id as `visitor_id`, which experiment results group by. Conversions are your
+  normal screen views and custom events, matched by the experiment's goal.
+- `featureFlags` returns every assigned flag and `featureFlagPayload(key)` a
+  flag's payload, without recording exposures. `refreshFeatureFlags()` picks
+  up changes made in the dashboard while the app is running.
+
+Things to know:
+
+- Flags must be evaluated on the **client** (`Client` or `Both` in the
+  dashboard). Server-only flags are never sent to apps.
+- Flags need `persistAnonymousId` (on by default).
+- Experiments need Rybbit 2.10.0 or later. On older servers, flags work, and
+  the SDK leaves `visitor_id` out after the server rejects it once.
+- Flag payloads reach the device, so don't put secrets in them.
+
 ### Performance Tracking
 
 ```dart
@@ -519,6 +580,9 @@ await RybbitFlutter.instance.trackEvent(
 - `setTraits(Map<String, dynamic> traits)` - Update traits for the current identified user without creating a new alias
 - `clearUserId()` - Clear the current user ID
 - `resetAnonymousId()` - Replace the anonymous id with a new random one
+- `flag<T>(String key, {T? fallback})` - Read a feature flag and record an exposure the first time
+- `featureFlagPayload(String key)` - A flag's payload, without recording an exposure
+- `refreshFeatureFlags()` - Fetch this visitor's flags again
 - `dispose()` - Clean up resources (call when app is disposed)
 
 #### Query Parameters
@@ -544,6 +608,8 @@ await RybbitFlutter.instance.trackPageView(
 - `userId` - Current user ID (if set)
 - `anonymousId` - The anonymous id of this installation (null when `persistAnonymousId` is off)
 - `routeObserver` - Route observer for automatic screen tracking
+- `featureFlags` - Every assigned feature flag and its value, without recording exposures
+- `featureFlagsReady` - Completes when the latest feature flag request has finished
 
 ### RybbitConfig
 
@@ -563,6 +629,7 @@ await RybbitFlutter.instance.trackPageView(
 | `enableOfflineQueue` | bool | ❌ | `true` | Persist events locally when offline and retry on reconnect |
 | `maxQueueSize` | int | ❌ | `1000` | Maximum events to hold in the offline queue |
 | `persistAnonymousId` | bool | ❌ | `true` | Store a random install id and send it as `anonymous_id` |
+| `enableFeatureFlags` | bool | ❌ | `false` | Fetch this visitor's feature flags, attach them to events and record exposures |
 
 ## Platform Support
 

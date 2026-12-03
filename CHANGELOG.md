@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Feature flags and A/B experiments.** With `enableFeatureFlags: true`, the SDK evaluates the site's client-side flags through Rybbit's public evaluate endpoint, the same way the web tracker does:
+  - `flag<T>(key, fallback: …)` reads a flag and sends a `feature_flag_exposure` event the first time each value is read, which is what Rybbit's experiments count
+  - every event carries the assigned flags as `feature_flags` and the anonymous id as `visitor_id`, which experiment results group by
+  - flags are fetched at startup, after `identify()`, `clearUserId()` and `resetAnonymousId()`, and with `refreshFeatureFlags()`; `featureFlagsReady` completes when the latest request has finished
+  - the last result is kept between launches, so `flag()` has a value before the server answers
+  - after 30 minutes in the background, the next read records an exposure again, since Rybbit then starts a new session
+  - Rybbit before 2.10.0 rejects `visitor_id`; the SDK then resends the event without it and leaves it out from then on, so no events are lost
+  - Off by default, so apps that don't use flags make no extra request
+
 ### Fixed
 - **The package lost its WASM-ready status in 0.9.2.** `device_info_plus` and `package_info_plus` import `dart:io`, and since 0.9.2 they were imported on web too, so pana marked the package as not WASM-compatible (150 of 160 points). Apps still built for WASM. Both plugins are now only imported on native platforms again, behind a conditional import
 

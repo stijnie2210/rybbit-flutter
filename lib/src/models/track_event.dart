@@ -84,6 +84,14 @@ class TrackEvent {
   /// source IP for geolocation enrichment (country, region, city, coordinates).
   final String? ipAddress;
 
+  /// The feature flags assigned to this visitor, flag key to value, sent as
+  /// `feature_flags`. Lets Rybbit compare behaviour by flag value.
+  final Map<String, String>? featureFlags;
+
+  /// The id experiments group results by, sent as `visitor_id`. The SDK sets
+  /// it to the anonymous id while feature flags are enabled.
+  final String? visitorId;
+
   const TrackEvent({
     required this.type,
     required this.siteId,
@@ -101,6 +109,8 @@ class TrackEvent {
     this.screenHeight,
     this.userAgent,
     this.ipAddress,
+    this.featureFlags,
+    this.visitorId,
   });
 
   /// Creates a pageview tracking event.
@@ -122,6 +132,8 @@ class TrackEvent {
     this.screenHeight,
     this.userAgent,
     this.ipAddress,
+    this.featureFlags,
+    this.visitorId,
   }) : type = EventType.pageview,
        eventName = null;
 
@@ -144,6 +156,8 @@ class TrackEvent {
     this.screenHeight,
     this.userAgent,
     this.ipAddress,
+    this.featureFlags,
+    this.visitorId,
   }) : type = EventType.customEvent;
 
   /// Creates a button click event.
@@ -166,6 +180,8 @@ class TrackEvent {
     this.screenHeight,
     this.userAgent,
     this.ipAddress,
+    this.featureFlags,
+    this.visitorId,
   }) : type = EventType.buttonClick,
        eventName = text,
        properties = {...?properties, 'text': text};
@@ -188,6 +204,8 @@ class TrackEvent {
     this.screenHeight,
     this.userAgent,
     this.ipAddress,
+    this.featureFlags,
+    this.visitorId,
   }) : type = EventType.outbound,
        eventName = null,
        properties = outboundProperties;
@@ -211,6 +229,8 @@ class TrackEvent {
     this.screenHeight,
     this.userAgent,
     this.ipAddress,
+    this.featureFlags,
+    this.visitorId,
   }) : type = EventType.error,
        properties = errorProperties;
 
@@ -241,6 +261,10 @@ class TrackEvent {
     if (screenHeight != null) json['screenHeight'] = screenHeight;
     if (userAgent != null) json['user_agent'] = userAgent;
     if (ipAddress != null) json['ip_address'] = ipAddress;
+    if (featureFlags != null && featureFlags!.isNotEmpty) {
+      json['feature_flags'] = featureFlags;
+    }
+    if (visitorId != null) json['visitor_id'] = visitorId;
 
     if (eventName != null && type != EventType.pageview) {
       json['event_name'] = eventName;
@@ -285,6 +309,8 @@ class TrackEvent {
     int? screenHeight,
     String? userAgent,
     String? ipAddress,
+    Map<String, String>? featureFlags,
+    String? visitorId,
   }) {
     return TrackEvent(
       type: type ?? this.type,
@@ -303,6 +329,8 @@ class TrackEvent {
       screenHeight: screenHeight ?? this.screenHeight,
       userAgent: userAgent ?? this.userAgent,
       ipAddress: ipAddress ?? this.ipAddress,
+      featureFlags: featureFlags ?? this.featureFlags,
+      visitorId: visitorId ?? this.visitorId,
     );
   }
 
