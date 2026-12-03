@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **The package lost its WASM-ready status in 0.9.2.** `device_info_plus` and `package_info_plus` import `dart:io`, and since 0.9.2 they were imported on web too, so pana marked the package as not WASM-compatible (150 of 160 points). Apps still built for WASM. Both plugins are now only imported on native platforms again, behind a conditional import
+
+### Changed
+- **On web, `hostname` is the page's own host**, the same as Rybbit's web tracker sends, instead of the app's Dart package name. On web the SDK now reads the browser's user agent and host directly, without either plugin
+
 ## [0.9.2] - 2026-12-03
 
 ### Fixed

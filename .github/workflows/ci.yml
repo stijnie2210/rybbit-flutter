@@ -55,8 +55,10 @@ jobs:
     - name: Install pana
       run: dart pub global activate pana
     
+    # Fails on any lost point: without the threshold pana only fails when it
+    # crashes, and the WASM tag was lost in 0.9.2 with CI still green.
     - name: Verify pub score
-      run: pana . --no-warning
+      run: pana . --no-warning --exit-code-threshold 0
 
   web-build:
     runs-on: ubuntu-latest
