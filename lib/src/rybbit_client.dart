@@ -17,6 +17,8 @@ import 'device_context_stub.dart'
     if (dart.library.io) 'device_context_io.dart'
     if (dart.library.js_interop) 'device_context_web.dart';
 import 'event_queue.dart';
+import 'feature_flags.dart';
+import 'flag_cache.dart';
 import 'identity_store.dart';
 import 'models/screen_info.dart';
 import 'models/track_event.dart';
@@ -69,6 +71,19 @@ class RybbitFlutter with WidgetsBindingObserver {
   IdentityStore? _identityStore;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   bool _isOnline = true;
+  FeatureFlags? _featureFlags;
+  HiveFlagCache? _flagCache;
+  Future<void> _featureFlagsReady = Future.value();
+  String? _currentPathname;
+  DateTime? _pausedAt;
+
+  /// Set once the server rejects `visitor_id`, which Rybbit only accepts
+  /// from 2.10.0; events are then sent without it.
+  bool _visitorIdUnsupported = false;
+
+  /// How long the app has to be away before it starts a new session on the
+  /// server, matching Rybbit's 30-minute session timeout.
+  static const _sessionTimeout = Duration(minutes: 30);
 
   RybbitFlutter._internal();
 
@@ -113,7 +128,11 @@ class RybbitFlutter with WidgetsBindingObserver {
         }
       }
 
-      if (_config.trackAppLifecycle) {
+      if (_config.enableFeatureFlags) {
+        await _setupFeatureFlags();
+      }
+
+      if (_observesLifecycle) {
         WidgetsBinding.instance.addObserver(this);
       }
 
@@ -136,11 +155,86 @@ class RybbitFlutter with WidgetsBindingObserver {
       }
 
       _initialized = true;
+      if (_featureFlags != null) {
+        _featureFlagsReady = _refreshFeatureFlags();
+      }
       _log('RybbitFlutter initialized successfully');
     } catch (e) {
       _log('Failed to initialize RybbitFlutter: $e');
       rethrow;
     }
+  }
+
+  bool get _observesLifecycle =>
+      _config.trackAppLifecycle || _featureFlags != null;
+
+  Future<void> _setupFeatureFlags() async {
+    final id = anonymousId;
+    if (id == null) {
+      // The server buckets flags on the anonymous id, and requires one.
+      _log('Feature flags need persistAnonymousId; flags stay off');
+      return;
+    }
+
+    HiveFlagCache? cache;
+    try {
+      cache = HiveFlagCache();
+      await cache.init();
+      _flagCache = cache;
+    } catch (e) {
+      _log('Failed to open feature flag cache: $e');
+      cache = null;
+    }
+
+    final flags = FeatureFlags(
+      client: _httpClient,
+      analyticsHost: _config.analyticsHost,
+      siteId: _config.siteId,
+      headers: _buildHeaders,
+      timeout: _config.requestTimeout,
+      cache: cache,
+      log: _log,
+      onExposure: (properties) {
+        unawaited(
+          trackEvent(
+            'feature_flag_exposure',
+            properties: properties,
+          ).catchError((Object e) => _log('Failed to track exposure: $e')),
+        );
+      },
+    );
+    await flags.loadCached(id);
+    _featureFlags = flags;
+  }
+
+  Future<void> _refreshFeatureFlags() async {
+    final flags = _featureFlags;
+    final id = anonymousId;
+    if (flags == null || id == null) return;
+
+    final screenInfo = _getScreenInfo();
+    await flags.refresh(
+      FlagEvaluationContext(
+        anonymousId: id,
+        identifiedUserId: _userId,
+        hostname: _hostname,
+        pathname: _currentPathname,
+        language: normalizeAcceptLanguage(PlatformInfo.localeName),
+        screenWidth: screenInfo.width.round(),
+        screenHeight: screenInfo.height.round(),
+      ),
+    );
+  }
+
+  /// Attaches the assigned flags and the experiment unit to [event].
+  TrackEvent _withFeatureFlags(TrackEvent event) {
+    final flags = _featureFlags;
+    if (flags == null || !flags.serverEnabled) return event;
+    final assigned = flags.eventFlags;
+    return event.copyWith(
+      featureFlags: assigned.isEmpty ? null : assigned,
+      visitorId: _visitorIdUnsupported ? null : anonymousId,
+    );
   }
 
   Future<bool> _checkConnectivity() async {
@@ -198,6 +292,7 @@ class RybbitFlutter with WidgetsBindingObserver {
       return;
     }
 
+    _currentPathname = pathname;
     final screenInfo = _getScreenInfo();
 
     final event = TrackEvent.pageview(
@@ -406,6 +501,11 @@ class RybbitFlutter with WidgetsBindingObserver {
     _log('User identified: $userId');
 
     await _sendIdentify(userId, traits: traits, isNewIdentify: true);
+
+    // Flags can target the user id and the traits just sent.
+    if (_featureFlags != null) {
+      _featureFlagsReady = _refreshFeatureFlags();
+    }
   }
 
   /// Updates the traits (custom properties) for the current identified user
@@ -431,6 +531,9 @@ class RybbitFlutter with WidgetsBindingObserver {
     _userId = null;
     if (_initialized) {
       _log('User ID cleared');
+      if (_featureFlags != null) {
+        _featureFlagsReady = _refreshFeatureFlags();
+      }
     }
   }
 
@@ -454,6 +557,66 @@ class RybbitFlutter with WidgetsBindingObserver {
     if (store == null) return;
     await store.reset();
     _log('Anonymous ID reset');
+
+    // A new id lands in a new bucket, so flags and exposures start over.
+    // The old id's flags are dropped before the request goes out, so there
+    // is no need to wait for it.
+    if (_featureFlags != null) {
+      _featureFlagsReady = _refreshFeatureFlags();
+    }
+  }
+
+  /// The value of feature flag [key] if it is a [T], otherwise [fallback].
+  ///
+  /// A boolean flag returns a `bool`, a multivariate flag the variant key as a
+  /// `String`. A disabled flag, a visitor outside the rollout, or flags that
+  /// haven't loaded yet all give [fallback], so make the fallback the control
+  /// experience:
+  ///
+  /// ```dart
+  /// final variant = RybbitFlutter.instance.flag<String>(
+  ///   'checkout_cta',
+  ///   fallback: 'control',
+  /// );
+  /// ```
+  ///
+  /// The first read of each flag value sends a `feature_flag_exposure` event,
+  /// which is what counts a visitor into an experiment, so read the flag where
+  /// the tested experience is shown. Needs
+  /// [RybbitConfig.enableFeatureFlags].
+  T? flag<T>(String key, {T? fallback}) {
+    final flags = _featureFlags;
+    if (!_initialized || flags == null) return fallback;
+    return flags.flag<T>(key, fallback: fallback);
+  }
+
+  /// Every feature flag assigned to this visitor, without recording
+  /// exposures. Empty until flags have loaded.
+  Map<String, Object?> get featureFlags => _featureFlags?.all ?? const {};
+
+  /// The payload configured for feature flag [key] or its variant, if any.
+  /// Does not record an exposure.
+  Object? featureFlagPayload(String key) => _featureFlags?.payload(key);
+
+  /// Completes when the latest feature flag request has finished, whether or
+  /// not the server answered. Await it to avoid showing the fallback first:
+  ///
+  /// ```dart
+  /// await RybbitFlutter.instance.featureFlagsReady;
+  /// ```
+  ///
+  /// Flags from the previous launch are available before that, from the
+  /// local cache.
+  Future<void> get featureFlagsReady => _featureFlagsReady;
+
+  /// Fetches this visitor's feature flags again. The SDK already does this at
+  /// startup, after [identify] and [clearUserId], and after
+  /// [resetAnonymousId]; call it to pick up changes made in the dashboard
+  /// while the app is running.
+  Future<void> refreshFeatureFlags() {
+    _ensureInitialized();
+    if (_featureFlags == null) return Future.value();
+    return _featureFlagsReady = _refreshFeatureFlags();
   }
 
   /// Gets a route observer for automatic screen tracking.
@@ -488,6 +651,8 @@ class RybbitFlutter with WidgetsBindingObserver {
       return;
     }
 
+    event = _withFeatureFlags(event);
+
     if (_config.enableOfflineQueue && !_isOnline) {
       await _eventQueue!.enqueue(event.toJson(), maxSize: _config.maxQueueSize);
       _log(
@@ -496,15 +661,12 @@ class RybbitFlutter with WidgetsBindingObserver {
       return;
     }
 
-    final url = Uri.parse('${_config.analyticsHost}/api/track');
-    final body = jsonEncode(event.toJson());
+    final json = event.toJson();
 
     int attempts = 0;
     while (attempts < _config.maxRetries) {
       try {
-        final response = await _httpClient
-            .post(url, headers: _buildHeaders(), body: body)
-            .timeout(_config.requestTimeout);
+        final response = await _postEvent(json);
 
         if (response.statusCode >= 200 && response.statusCode < 300) {
           _log(
@@ -542,6 +704,31 @@ class RybbitFlutter with WidgetsBindingObserver {
     }
   }
 
+  /// Posts one event to `/api/track`.
+  ///
+  /// Rybbit before 2.10.0 rejects any field it doesn't know, `visitor_id`
+  /// included, with a 400 that would otherwise drop the event. On that answer
+  /// the event is sent again without it, and later events leave it out.
+  /// Feature flags keep working there; only experiment results need 2.10.
+  Future<http.Response> _postEvent(Map<String, dynamic> json) async {
+    if (_visitorIdUnsupported) json.remove('visitor_id');
+
+    final url = Uri.parse('${_config.analyticsHost}/api/track');
+    Future<http.Response> post() => _httpClient
+        .post(url, headers: _buildHeaders(), body: jsonEncode(json))
+        .timeout(_config.requestTimeout);
+
+    final response = await post();
+    if (json.containsKey('visitor_id') &&
+        isUnknownVisitorIdRejection(response.statusCode, response.body)) {
+      _visitorIdUnsupported = true;
+      _log('Server does not accept visitor_id (Rybbit before 2.10.0)');
+      json.remove('visitor_id');
+      return post();
+    }
+    return response;
+  }
+
   Future<void> _flushQueue() async {
     final queue = _eventQueue;
     if (queue == null || queue.isEmpty) return;
@@ -551,13 +738,8 @@ class RybbitFlutter with WidgetsBindingObserver {
     final failed = <Map<String, dynamic>>[];
 
     for (final eventJson in eventJsonList) {
-      final url = Uri.parse('${_config.analyticsHost}/api/track');
-      final body = jsonEncode(eventJson);
-
       try {
-        final response = await _httpClient
-            .post(url, headers: _buildHeaders(), body: body)
-            .timeout(_config.requestTimeout);
+        final response = await _postEvent(eventJson);
 
         if (response.statusCode >= 200 && response.statusCode < 300) {
           _log('Queued event flushed successfully');
@@ -620,6 +802,19 @@ class RybbitFlutter with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _pausedAt = DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
+      final pausedAt = _pausedAt;
+      _pausedAt = null;
+      // Back after the session timed out: Rybbit starts a new session, and
+      // only counts it toward an experiment once it has its own exposure.
+      if (pausedAt != null &&
+          DateTime.now().difference(pausedAt) >= _sessionTimeout) {
+        _featureFlags?.resetExposures();
+      }
+    }
+
     if (!_config.trackAppLifecycle) return;
 
     switch (state) {
@@ -657,9 +852,10 @@ class RybbitFlutter with WidgetsBindingObserver {
   ///
   /// Call this when you no longer need the SDK to free up resources.
   void dispose() {
-    if (_config.trackAppLifecycle) {
+    if (_observesLifecycle) {
       WidgetsBinding.instance.removeObserver(this);
     }
+    if (_flagCache != null) unawaited(_flagCache!.dispose());
     if (_connectivitySub != null) unawaited(_connectivitySub!.cancel());
     if (_eventQueue != null) unawaited(_eventQueue!.dispose());
     if (_identityStore != null) unawaited(_identityStore!.dispose());
